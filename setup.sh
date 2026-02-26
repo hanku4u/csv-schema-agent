@@ -1,26 +1,22 @@
 #!/bin/bash
 set -e
 
-echo "🦞 CSV Schema Agent Setup"
-echo "========================="
+echo "🦞 CSV Schema Agent Setup (using uv)"
+echo "====================================="
 echo ""
 
-# Check if venv exists
-if [ ! -d "venv" ]; then
-    echo "Creating virtual environment..."
-    python3 -m venv venv
-else
-    echo "✓ Virtual environment already exists"
+# Check if uv is installed
+if ! command -v uv &> /dev/null; then
+    echo "❌ uv is not installed"
+    echo "Install it with: curl -LsSf https://astral.sh/uv/install.sh | sh"
+    exit 1
 fi
 
-# Activate venv
-echo "Activating virtual environment..."
-source venv/bin/activate
+echo "✓ uv is installed"
 
 # Install dependencies
-echo "Installing dependencies..."
-pip install --upgrade pip
-pip install -r requirements.txt
+echo "Installing dependencies with uv..."
+uv sync
 
 # Check for .env
 if [ ! -f ".env" ]; then
@@ -39,8 +35,11 @@ fi
 echo ""
 echo "✅ Setup complete!"
 echo ""
-echo "To use the agent:"
+echo "To use the FastAPI app:"
 echo "  1. Edit .env with your API credentials"
-echo "  2. Activate the venv: source venv/bin/activate"
-echo "  3. Run: python main.py sample_data.csv"
+echo "  2. Run: uv run uvicorn api:app --reload"
+echo "  3. Visit: http://localhost:8000/docs"
+echo ""
+echo "Or use the client library:"
+echo "  uv run python client.py"
 echo ""

@@ -1,6 +1,6 @@
 # CSV Schema Validation Agent
 
-An AI agent built with Pydantic AI that automatically validates and corrects CSV files against defined schemas.
+An AI agent built with Pydantic AI that automatically validates and corrects CSV files against defined schemas. Designed for easy integration into FastAPI applications.
 
 ## Features
 
@@ -9,50 +9,118 @@ An AI agent built with Pydantic AI that automatically validates and corrects CSV
 - 🔧 **Auto-Fix**: Automatically corrects type mismatches and formatting issues
 - 🎯 **Custom API Support**: Works with custom OpenAI-compatible APIs with custom headers
 - 📊 **Pandas Integration**: Leverages pandas for efficient CSV operations
+- 🚀 **FastAPI Ready**: REST API and Python client included
+- ⚡ **Modern Tooling**: Uses `uv` for blazing-fast dependency management
 
 ## Setup
 
-1. **Install dependencies:**
+1. **Install uv** (if not already installed):
+   ```bash
+   curl -LsSf https://astral.sh/uv/install.sh | sh
+   ```
+
+2. **Setup project:**
    ```bash
    cd csv-schema-agent
-   python -m venv venv
-   source venv/bin/activate  # On Windows: venv\Scripts\activate
-   pip install -r requirements.txt
+   ./setup.sh
    ```
 
-2. **Configure environment:**
+3. **Configure environment:**
    ```bash
    cp .env.example .env
-   # Edit .env with your API credentials
+   nano .env  # Add your API credentials
    ```
-
-3. **Define your schema:**
-   Edit `schema.py` to define your expected CSV structure using Pydantic models.
 
 ## Usage
 
-### Command Line
+### FastAPI Server
 
+Start the API server:
 ```bash
-# Process a CSV file with the default 'user' schema
-python main.py sample_data.csv
-
-# Use a different schema
-python main.py products.csv --schema product
-
-# Make the script executable
-chmod +x main.py
-./main.py sample_data.csv
+uv run uvicorn api:app --reload
 ```
 
-### Programmatic
+Visit the interactive docs:
+- **Swagger UI**: http://localhost:8000/docs
+- **ReDoc**: http://localhost:8000/redoc
+
+### API Endpoints
+
+**Health Check:**
+```bash
+curl http://localhost:8000/health
+```
+
+**List Schemas:**
+```bash
+curl http://localhost:8000/schemas
+```
+
+**Validate CSV:**
+```bash
+curl -X POST http://localhost:8000/validate \
+  -F "file=@sample_data.csv" \
+  -F "schema_name=user" \
+  -F "auto_correct=true"
+```
+
+**Custom Analysis:**
+```bash
+curl -X POST http://localhost:8000/analyze \
+  -F "file=@sample_data.csv" \
+  -F "schema_name=user" \
+  -F "custom_prompt=Summarize data quality issues"
+```
+
+### Python Client
 
 ```python
-import asyncio
-from agent import process_csv
+from client import CSVSchemaClient
 
-result = asyncio.run(process_csv('data.csv', schema_name='user'))
-print(result)
+async with CSVSchemaClient() as client:
+    # Validate and auto-correct
+    result = await client.validate_csv(
+        'data.csv',
+        schema_name='user',
+        auto_correct=True
+    )
+    print(result)
+    
+    # Custom analysis
+    analysis = await client.analyze_csv(
+        'data.csv',
+        custom_prompt='Find duplicate records'
+    )
+    print(analysis)
+```
+
+Run the example client:
+```bash
+uv run python client.py
+```
+
+### Integration into Your FastAPI App
+
+See `integration_example.py` for complete examples. Quick start:
+
+```python
+from agent import process_csv
+from fastapi import FastAPI, UploadFile, File
+import tempfile
+import shutil
+
+app = FastAPI()
+
+@app.post("/validate-csv")
+async def validate(file: UploadFile = File(...)):
+    # Save uploaded file
+    with tempfile.NamedTemporaryFile(delete=False) as tmp:
+        shutil.copyfileobj(file.file, tmp)
+        tmp_path = tmp.name
+    
+    # Process with agent
+    result = await process_csv(tmp_path, schema_name='user')
+    return {"result": result}
 ```
 
 ## Configuration
@@ -72,6 +140,8 @@ Add your schemas in `schema.py`:
 
 ```python
 from pydantic import BaseModel, Field
+from typing import Optional
+from datetime import date
 
 class YourSchema(BaseModel):
     column1: str = Field(description="Description")
@@ -80,6 +150,22 @@ class YourSchema(BaseModel):
 
 # Register it
 SCHEMAS['your_schema'] = YourSchema
+```
+
+### Dependency Management with uv
+
+```bash
+# Install dependencies
+uv sync
+
+# Add new dependency
+uv add package-name
+
+# Run scripts
+uv run python script.py
+
+# Run uvicorn
+uv run uvicorn api:app --reload
 ```
 
 ## How It Works
@@ -151,18 +237,41 @@ def your_tool(ctx: RunContext[AgentDependencies], param: str) -> str:
 
 Edit the `system_prompt` in `agent.py` to adjust the agent's behavior.
 
+## Project Structure
+
+```
+csv-schema-agent/
+├── api.py                    # FastAPI application
+├── client.py                 # Python client for API
+├── integration_example.py    # Integration examples
+├── agent.py                  # Core Pydantic AI agent
+├── schema.py                 # Schema definitions
+├── pyproject.toml           # Project config (uv/pip)
+├── setup.sh                 # Setup script
+├── .env.example             # Environment template
+├── sample_data.csv          # Test data
+└── README.md               # This file
+```
+
 ## Troubleshooting
+
+**uv not installed:**
+```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh
+```
 
 **Import Error:**
 ```bash
-pip install --upgrade pydantic-ai pandas openai
+uv sync --reinstall
 ```
 
 **API Connection Issues:**
-Check your `.env` file and verify the API endpoint is accessible.
+- Check your `.env` file
+- Verify the API endpoint is accessible
+- Test with: `curl -X POST <your-api>/v1/chat/completions`
 
 **Schema Not Found:**
-Make sure you've added your schema to the `SCHEMAS` dict in `schema.py`.
+Make sure you've added your schema to the `SCHEMAS` dict in `schema.py`
 
 ## License
 
